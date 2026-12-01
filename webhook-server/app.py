@@ -4,7 +4,8 @@
 - GET  /api/sms/latest       按关键字查询最近 5 分钟内最新的一条短信
 - GET  /health               健康检查
 
-仅内存缓存，重启即清空；适合最小化单机部署。
+统一响应体：{"code": 0, "message": "ok", "data": ...}；
+错误同样的结构，code 为 HTTP 状态码，data 为 null。仅内存缓存，重启即清空。
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ import time
 import uuid
 from typing import Annotated
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 TTL_SECONDS = int(os.getenv("SMS_TTL_SECONDS", "300"))
@@ -23,6 +25,28 @@ MAX_ITEMS = int(os.getenv("SMS_MAX_ITEMS", "1000"))
 TOKEN = os.getenv("WEBHOOK_TOKEN", "").strip()
 
 app = FastAPI(title="SMS Webhook Receiver", version="1.0")
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str):
+        self.status = status
+        self.message = message
+
+
+def ok(data: object) -> dict:
+    return {"code": 0, "message": "ok", "data": data}
+
+
+def fail(status: int, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={"code": status, "message": message, "data": None},
+    )
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
+    return fail(exc.status, exc.message)
 
 
 class SmsPayload(BaseModel):
@@ -55,7 +79,7 @@ _lock = asyncio.Lock()
 
 def _check_token(provided: str | None) -> None:
     if TOKEN and provided != TOKEN:
-        raise HTTPException(status_code=401, detail="invalid token")
+        raise ApiError(401, "invalid token")
 
 
 def _prune(now: float) -> None:
@@ -66,7 +90,7 @@ def _prune(now: float) -> None:
 
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok", "ttl_seconds": TTL_SECONDS, "cached": len(_cache)}
+    return ok({"status": "ok", "ttl_seconds": TTL_SECONDS, "cached": len(_cache)})
 
 
 @app.post("/webhook/sms")
@@ -91,7 +115,7 @@ async def receive_sms(
         if len(_cache) >= MAX_ITEMS:
             _cache.pop(0)
         _cache.append(record)
-    return {"ok": True, "id": record.id}
+    return ok({"id": record.id})
 
 
 @app.get("/api/sms/latest")
@@ -110,13 +134,12 @@ async def latest_sms(
             haystack = f"{item.content}\n{item.text or ''}".lower()
             if needle and needle not in haystack:
                 continue
-            return {
-                "found": True,
+            return ok({
                 "id": item.id,
                 "sender": item.sender,
                 "slot": item.slot,
                 "content": item.content,
                 "timestamp": item.timestamp,
                 "age_seconds": round(now - item.received_at, 1),
-            }
-    raise HTTPException(status_code=404, detail="no matching sms in the last 5 minutes")
+            })
+    raise ApiError(404, "no matching sms in the last 5 minutes")

@@ -59,21 +59,36 @@ curl -H "X-Token: your-token" \
 curl "http://<服务器IP>:8000/api/sms/latest?keyword=验证码&token=your-token"
 ```
 
-响应示例：
+所有接口统一使用 JSON 响应体：`{"code": 0, "message": "ok", "data": ...}`；出错时 `code` 等于 HTTP 状态码，`data` 为 `null`。
+
+成功响应示例：
 
 ```json
 {
-  "found": true,
-  "id": "a1b2c3d4e5f6",
-  "sender": "138****8000",
-  "slot": "SIM1",
-  "content": "您的验证码是 123456",
-  "timestamp": 1733011200000,
-  "age_seconds": 12.4
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": "a1b2c3d4e5f6",
+    "sender": "138****8000",
+    "slot": "SIM1",
+    "content": "您的验证码是 123456",
+    "timestamp": 1733011200000,
+    "age_seconds": 12.4
+  }
 }
 ```
 
-- 命中不到时返回 `404`，`detail` 为 `no matching sms in the last 5 minutes`。
+命中不到时返回 HTTP `404`，响应体同样是 JSON：
+
+```json
+{
+  "code": 404,
+  "message": "no matching sms in the last 5 minutes",
+  "data": null
+}
+```
+
+令牌错误返回 HTTP `401`，结构相同（`message` 为 `invalid token`）。
 - `keyword` 留空时返回最新一条短信。
 - 匹配范围包括 `content` 和 `text`，大小写不敏感。
 - 每次调用只返回一条；不会删除缓存，重复查询会得到同一条，直到有更新短信或被 5 分钟过期清理。
