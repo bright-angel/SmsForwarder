@@ -1,0 +1,11 @@
+services:
+  sms-webhook:
+    build: .
+    container_name: sms-webhook
+    ports:
+      - "8000:8000"
+    environment:
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
+      SMS_TTL_SECONDS: ${SMS_TTL_SECONDS:-300}
+      SMS_MAX_ITEMS: ${SMS_MAX_ITEMS:-1000}
+    restart: unless-stopped

@@ -11,6 +11,7 @@
 - **常驻服务**：前台通知保活、开机自动恢复；静态广播 + 前台服务动态注册双通道接收，兼容小米/澎湃 OS 等国产 ROM。
 - **持久化**：Room 数据库，规则与渠道多对多关联，最近 50 条收发记录可查。
 - **隐私脱敏**：转发内容与日志中的手机号统一掩码（如 `138****8000`），关键字匹配仍使用原始内容。
+- **配套接收端**：`webhook-server/` 提供 FastAPI 接收平台，缓存最近 5 分钟短信，支持按关键字查询最新一条，可用 Docker Compose 最小部署。
 
 ## 目录结构
 
@@ -23,6 +24,7 @@ app/src/main/kotlin/com/example/smsforwarder/
 ├── service/                 # 前台服务、开机启动
 ├── ui/                      # Compose 页面与 ViewModel
 └── util/                    # SharedPreferences、权限工具
+webhook-server/              # FastAPI 接收端 + Dockerfile + docker-compose.yml
 ```
 
 ## 构建
@@ -45,6 +47,7 @@ app/src/main/kotlin/com/example/smsforwarder/
    - 自定义 Webhook：填入完整 URL，服务端会收到 JSON：`type / slot / simSlot / from / content / timestamp / text`。
 3. 「规则」页新建规则，选择卡槽、填写关键字、勾选渠道，保存即可。
 4. 渠道卡片的「测试」按钮可验证网络与格式是否正确。
+5. 若使用自建接收端，见 `webhook-server/README.md`：把渠道地址填为 `http://<主机>:8000/webhook/sms?token=...`，之后用 `/api/sms/latest?keyword=...` 取最近一条命中短信。
 
 ## 小米 / 澎湃 OS 专项说明
 
