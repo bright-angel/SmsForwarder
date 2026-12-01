@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">短信转发器</string>
+    <string name="sim_empty">未检测到可用 SIM 信息</string>
+    <string name="sim_denied">无读取 SIM 权限，卡槽识别可能不准</string>
+</resources>
